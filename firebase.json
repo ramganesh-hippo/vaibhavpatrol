@@ -1,0 +1,36 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "watchman-app-20f80",
+          "appId": "1:408242118009:android:92179aa4162ad2a88323a8",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "ios": {
+        "default": {
+          "projectId": "watchman-app-20f80",
+          "appId": "1:408242118009:ios:c75f76f3f5a7d2f38323a8",
+          "uploadDebugSymbols": false,
+          "fileOutput": "ios/Runner/GoogleService-Info.plist"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "watchman-app-20f80",
+          "configurations": {
+            "android": "1:408242118009:android:92179aa4162ad2a88323a8",
+            "ios": "1:408242118009:ios:c75f76f3f5a7d2f38323a8"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "database": "(default)",
+    "location": "africa-south1",
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  }
+}

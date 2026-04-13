@@ -1,0 +1,56 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner() {
+      return isAuthenticated() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'owner';
+    }
+
+    function isWatchman() {
+      return isAuthenticated() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'watchman';
+    }
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() &&
+        (isOwner() || request.auth.uid == userId);
+      allow delete: if isOwner();
+    }
+
+    match /qr_codes/{qrId} {
+      allow read: if isAuthenticated();
+      allow write: if isOwner();
+    }
+
+    match /schedules/{scheduleId} {
+      allow read: if isAuthenticated();
+      allow write: if isOwner();
+    }
+
+    match /scan_logs/{logId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+        (isWatchman() || isOwner());
+      allow update, delete: if false;
+    }
+
+    match /alerts/{alertId} {
+      allow read: if isOwner();
+      allow create: if isAuthenticated();
+      allow update: if isOwner();
+      allow delete: if isOwner();
+    }
+
+    match /buildings/{buildingId} {
+      allow read: if isAuthenticated();
+      allow write: if isOwner();
+    }
+  }
+}

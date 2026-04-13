@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "408242118009",
+    "project_id": "watchman-app-20f80",
+    "storage_bucket": "watchman-app-20f80.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:408242118009:android:92179aa4162ad2a88323a8",
+        "android_client_info": {
+          "package_name": "com.example.watchman_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBmiJW7gf9xIJERWBUKi9c6T0nmzL3shwU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

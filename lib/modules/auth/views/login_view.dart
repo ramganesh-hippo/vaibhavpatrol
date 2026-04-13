@@ -1,0 +1,172 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:get/get.dart';
+import '../controllers/auth_controller.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../widgets/common_widgets.dart';
+
+class LoginView extends GetView<AuthController> {
+  const LoginView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Stack(
+        children: [
+          // Background
+          Container(
+            height: MediaQuery.of(context).size.height * 0.45,
+            decoration: const BoxDecoration(gradient: AppTheme.primaryGradient),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 20),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 70,
+                        height: 70,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: const Icon(Icons.shield_rounded,
+                            size: 38, color: Colors.white),
+                      )
+                          .animate()
+                          .scale(duration: 600.ms, curve: Curves.elasticOut),
+                      const SizedBox(height: 12),
+                      const Text('Vaibhav',
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 26,
+                              fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 4),
+                      Text('Smart Watchman Management',
+                          style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.8),
+                              fontSize: 13)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          // Card
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: SingleChildScrollView(
+              child: Container(
+                margin: EdgeInsets.only(
+                    top: MediaQuery.of(context).size.height * 0.3),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(28, 36, 28, 40),
+                  child: Form(
+                    key: controller.formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Welcome Back',
+                                style: TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppTheme.textPrimary))
+                            .animate()
+                            .slideX(begin: -0.2)
+                            .fadeIn(),
+                        const SizedBox(height: 4),
+                        const Text('Sign in to continue',
+                                style: TextStyle(
+                                    fontSize: 14,
+                                    color: AppTheme.textSecondary))
+                            .animate()
+                            .fadeIn(delay: 100.ms),
+                        const SizedBox(height: 32),
+
+                        AppTextField(
+                          controller: controller.emailController,
+                          label: 'Email Address',
+                          hint: 'you@example.com',
+                          prefixIcon: Icons.email_outlined,
+                          keyboardType: TextInputType.emailAddress,
+                          validator: controller.validateEmail,
+                        ).animate().slideY(begin: 0.2).fadeIn(delay: 150.ms),
+
+                        const SizedBox(height: 16),
+
+                        Obx(() => AppTextField(
+                                  controller: controller.passwordController,
+                                  label: 'Password',
+                                  prefixIcon: Icons.lock_outline_rounded,
+                                  obscureText:
+                                      !controller.isPasswordVisible.value,
+                                  validator: controller.validatePassword,
+                                  suffix: IconButton(
+                                    onPressed:
+                                        controller.togglePasswordVisibility,
+                                    icon: Icon(
+                                      controller.isPasswordVisible.value
+                                          ? Icons.visibility_off_rounded
+                                          : Icons.visibility_rounded,
+                                      color: AppTheme.primary.withValues(alpha: 0.7),
+                                    ),
+                                  ),
+                                ))
+                            .animate()
+                            .slideY(begin: 0.2)
+                            .fadeIn(delay: 200.ms),
+
+                        const SizedBox(height: 12),
+                        // Align(
+                        //   alignment: Alignment.centerRight,
+                        //   child: TextButton(
+                        //     onPressed: controller.forgotPassword,
+                        //     child: const Text('Forgot Password?',
+                        //         style: TextStyle(
+                        //             color: AppTheme.primary,
+                        //             fontWeight: FontWeight.w600)),
+                        //   ),
+                        // ).animate().fadeIn(delay: 250.ms),
+
+                        const SizedBox(height: 24),
+
+                        Obx(() => GradientButton(
+                                  label: 'Sign In',
+                                  onPressed: controller.isLoading.value
+                                      ? null
+                                      : controller.login,
+                                  isLoading: controller.isLoading.value,
+                                  icon: Icons.login_rounded,
+                                ))
+                            .animate()
+                            .slideY(begin: 0.3)
+                            .fadeIn(delay: 300.ms),
+
+                        const SizedBox(height: 24),
+                        Center(
+                          child: Text(
+                            'Use your credentials provided by the\nbuilding owner to sign in.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                fontSize: 12,
+                                color: AppTheme.textSecondary.withValues(alpha: 0.7)),
+                          ),
+                        ).animate().fadeIn(delay: 400.ms),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
