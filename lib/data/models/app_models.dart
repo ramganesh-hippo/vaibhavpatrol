@@ -278,7 +278,20 @@ class ScheduleSlot {
         'gracePeriodMinutes': gracePeriodMinutes,
       };
 
+  // For display: slot is active only between actual start and end time
   bool isCurrentlyActive() {
+    final now = DateTime.now();
+    final parts = startTime.split(':');
+    final eParts = endTime.split(':');
+    final start = DateTime(
+        now.year, now.month, now.day, int.parse(parts[0]), int.parse(parts[1]));
+    final end = DateTime(now.year, now.month, now.day, int.parse(eParts[0]),
+        int.parse(eParts[1]));
+    return now.isAfter(start) && now.isBefore(end);
+  }
+
+  // For scan validation: allows scanning within grace period before start
+  bool isWithinScanWindow() {
     final now = DateTime.now();
     final parts = startTime.split(':');
     final eParts = endTime.split(':');

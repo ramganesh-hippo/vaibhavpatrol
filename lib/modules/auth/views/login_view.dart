@@ -18,35 +18,43 @@ class LoginView extends GetView<AuthController> {
             height: MediaQuery.of(context).size.height * 0.45,
             decoration: const BoxDecoration(gradient: AppTheme.primaryGradient),
             child: Align(
-              alignment: Alignment.topCenter,
+              alignment: Alignment.center,
               child: SafeArea(
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 20),
+                  padding: const EdgeInsets.only(top: 100),
                   child: Column(
                     children: [
+                      // ── Vaibhav Jewellers logo ──────────────
                       Container(
-                        width: 70,
-                        height: 70,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 10),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(20),
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                              color: const Color(0xFFD4AF37), width: 2),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.15),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
                         ),
-                        child: const Icon(Icons.shield_rounded,
-                            size: 38, color: Colors.white),
+                        child: Image.asset(
+                          'assets/images/vaibhav_logo.png',
+                          height: 60,
+                          fit: BoxFit.contain,
+                        ),
                       )
                           .animate()
                           .scale(duration: 600.ms, curve: Curves.elasticOut),
                       const SizedBox(height: 12),
-                      const Text('Vaibhav',
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 26,
-                              fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 4),
                       Text('Smart Watchman Management',
                           style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.8),
-                              fontSize: 13)),
+                              color: Colors.white.withValues(alpha: 0.85),
+                              fontSize: 13,
+                              letterSpacing: 0.3)),
                     ],
                   ),
                 ),
@@ -114,7 +122,8 @@ class LoginView extends GetView<AuthController> {
                                       controller.isPasswordVisible.value
                                           ? Icons.visibility_off_rounded
                                           : Icons.visibility_rounded,
-                                      color: AppTheme.primary.withValues(alpha: 0.7),
+                                      color: AppTheme.primary
+                                          .withValues(alpha: 0.7),
                                     ),
                                   ),
                                 ))
@@ -155,7 +164,8 @@ class LoginView extends GetView<AuthController> {
                             textAlign: TextAlign.center,
                             style: TextStyle(
                                 fontSize: 12,
-                                color: AppTheme.textSecondary.withValues(alpha: 0.7)),
+                                color: AppTheme.textSecondary
+                                    .withValues(alpha: 0.7)),
                           ),
                         ).animate().fadeIn(delay: 400.ms),
                       ],

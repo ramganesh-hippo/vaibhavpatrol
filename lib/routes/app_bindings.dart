@@ -72,6 +72,8 @@ class WatchmanBinding extends Bindings {
 class ScanBinding extends Bindings {
   @override
   void dependencies() {
+    // Always create a fresh controller so stale round state never bleeds into a new slot
+    Get.delete<ScanController>(force: true);
     Get.lazyPut(() => ScanController());
   }
 }

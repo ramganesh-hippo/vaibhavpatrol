@@ -57,6 +57,7 @@ class FirebaseService extends GetxService {
             snap.docs.map((d) => UserModel.fromMap(d.data(), d.id)).toList());
   }
 
+
   // ── Locations ──────────────────────────────────────────────────────────────
   Future<void> saveLocation(LocationModel loc) async {
     await _db
@@ -223,6 +224,39 @@ class FirebaseService extends GetxService {
     return all
         .where((s) => s.watchmanId == null || s.watchmanId == watchmanId)
         .toList();
+  }
+
+  /// Fetches all ACTIVE schedules for a building (used for missed round generation).
+  Future<List<ScheduleModel>> getAllActiveSchedules(String buildingId) async {
+    final snap = await _db
+        .collection(AppConstants.schedulesCollection)
+        .where('buildingId', isEqualTo: buildingId)
+        .where('isActive', isEqualTo: true)
+        .get();
+    return snap.docs
+        .map((d) => ScheduleModel.fromMap(d.data(), d.id))
+        .toList();
+  }
+
+  /// Fetches ALL schedules (active + inactive) for history/log lookups.
+  /// Uses requiredScanCount when set; falls back to requiredQRIds.length.
+  Future<Map<String, int>> getAllScheduleRequiredCounts(
+      String buildingId) async {
+    final snap = await _db
+        .collection(AppConstants.schedulesCollection)
+        .where('buildingId', isEqualTo: buildingId)
+        .get();
+    final result = <String, int>{};
+    for (final d in snap.docs) {
+      final s = ScheduleModel.fromMap(d.data(), d.id);
+      final count = s.requiredScanCount > 0
+          ? s.requiredScanCount
+          : s.requiredQRIds.length;
+      if (count > 0) {
+        result[s.id] = count;
+      }
+    }
+    return result;
   }
 
   Future<void> deleteSchedule(String id) async {

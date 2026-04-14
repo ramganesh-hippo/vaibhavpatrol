@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/watchman_dashboard_controller.dart';
-import '../controllers/scan_controller.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/app_models.dart';
 import '../../../routes/app_routes.dart';
@@ -165,8 +164,19 @@ class WatchmanDashboardView extends GetView<WatchmanDashboardController> {
             );
           }
 
+          // Sort schedules: active slots first, then completed, then upcoming, then all-missed
+          final sortedSchedules = [...controller.todaySchedules]..sort((a, b) {
+              int schedulePriority(ScheduleModel s) {
+                if (s.slots.any((slot) => slot.isCurrentlyActive())) return 0;
+                if (s.slots.any((slot) => controller.isSlotCompleted(slot))) return 1;
+                if (s.slots.any((slot) => !slot.isPast() && !slot.isCurrentlyActive())) return 2;
+                return 3;
+              }
+              return schedulePriority(a).compareTo(schedulePriority(b));
+            });
+
           return Column(
-            children: controller.todaySchedules.map((schedule) {
+            children: sortedSchedules.map((schedule) {
               return _ScheduleCard(
                 schedule: schedule,
                 controller: controller,
@@ -180,12 +190,8 @@ class WatchmanDashboardView extends GetView<WatchmanDashboardController> {
   }
 
   void _openScanForSchedule(BuildContext context, ScheduleModel schedule) {
-    // Set the forced schedule in ScanController
-    if (Get.isRegistered<ScanController>()) {
-      final scanCtrl = Get.find<ScanController>();
-      scanCtrl.forcedSchedule = schedule;
-    }
-    Get.toNamed(AppRoutes.scan);
+    // Pass schedule as route argument — the fresh ScanController reads it in onInit
+    Get.toNamed(AppRoutes.scan, arguments: schedule);
   }
 
   Widget _buildNavActions() {
@@ -251,7 +257,16 @@ class _ScheduleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      final allSlots = schedule.slots;
+      // ✅ Sort: Active (Scan Now) first → Completed → Missed → Upcoming last
+      final allSlots = [...schedule.slots]..sort((a, b) {
+          int priority(ScheduleSlot s) {
+            if (s.isCurrentlyActive()) return 0;
+            if (controller.isSlotCompleted(s)) return 1;
+            if (!s.isPast() && !s.isCurrentlyActive()) return 2; // Upcoming
+            return 3; // Missed
+          }
+          return priority(a).compareTo(priority(b));
+        });
 
       return Column(
         children: allSlots.map((slot) {

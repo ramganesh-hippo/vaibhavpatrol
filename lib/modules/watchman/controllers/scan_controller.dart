@@ -74,6 +74,11 @@ class ScanController extends GetxController {
       detectionSpeed: DetectionSpeed.noDuplicates,
       facing: CameraFacing.back,
     );
+    // Read forced schedule passed as route argument from the dashboard
+    final args = Get.arguments;
+    if (args is ScheduleModel) {
+      forcedSchedule = args;
+    }
     _loadData();
   }
 
@@ -146,7 +151,7 @@ class ScanController extends GetxController {
 
           if (belongsToSlot) {
             if (roundScans.length >= totalGates) {
-              if (slot.isCurrentlyActive()) {
+              if (slot.isWithinScanWindow()) {
                 roundCompleted.value = true;
                 roundId.value = entry.key;
                 currentRoundScans.assignAll(roundScans);
@@ -156,7 +161,7 @@ class ScanController extends GetxController {
                 return;
               }
             } else {
-              if (slot.isCurrentlyActive()) {
+              if (slot.isWithinScanWindow()) {
                 roundId.value = entry.key;
                 currentRoundScans.assignAll(roundScans);
                 nextExpectedIndex.value = roundScans.length;
@@ -174,7 +179,7 @@ class ScanController extends GetxController {
   void _checkScheduleAndLock() {
     activeSlot.value = null;
     isWithinSchedule.value = false;
-    _activeSchedule ??= null;
+    _activeSchedule = null;
 
     if (roundCompleted.value) {
       scanState.value = ScanState.locked;
@@ -187,7 +192,7 @@ class ScanController extends GetxController {
 
     for (final schedule in schedulesToCheck) {
       for (final slot in schedule.slots) {
-        if (slot.isCurrentlyActive()) {
+        if (slot.isWithinScanWindow()) {
           activeSlot.value = slot;
           isWithinSchedule.value = true;
           _activeSchedule = schedule;

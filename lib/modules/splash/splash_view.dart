@@ -20,43 +20,47 @@ class SplashView extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
+              // ── Vaibhav Jewellers logo ────────────────────
               Container(
-                width: 110,
-                height: 110,
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(30),
-                  border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.3), width: 2),
-                ),
-                child: const Icon(
-                  Icons.shield_rounded,
-                  size: 60,
                   color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                      color: const Color(0xFFD4AF37), width: 2.5),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.2),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: Image.asset(
+                  'assets/images/vaibhav_logo.png',
+                  height: 80,
+                  fit: BoxFit.contain,
                 ),
               )
                   .animate()
                   .scale(duration: 600.ms, curve: Curves.elasticOut)
                   .fadeIn(),
               const SizedBox(height: 24),
-              const Text(
-                'Vaibhav',
+              Text(
+                'Relationships, By Design',
                 style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 34,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.5,
+                  color: Colors.white.withValues(alpha: 0.85),
+                  fontSize: 14,
+                  letterSpacing: 0.8,
+                  fontStyle: FontStyle.italic,
                 ),
-              )
-                  .animate()
-                  .slideY(begin: 0.5, duration: 500.ms, delay: 300.ms)
-                  .fadeIn(delay: 300.ms),
-              const SizedBox(height: 8),
+              ).animate().fadeIn(delay: 400.ms),
+              const SizedBox(height: 6),
               Text(
                 'Smart Watchman Management',
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.8),
-                  fontSize: 15,
+                  color: Colors.white.withValues(alpha: 0.65),
+                  fontSize: 12,
                   letterSpacing: 0.5,
                 ),
               ).animate().fadeIn(delay: 500.ms),

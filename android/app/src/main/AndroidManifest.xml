@@ -43,7 +43,7 @@
         android:required="false" />
 
     <application
-        android:label="GuardTrack"
+        android:label="Vaibhav"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="true"

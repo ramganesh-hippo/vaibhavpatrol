@@ -135,9 +135,9 @@ class OwnerManagementController extends GetxController {
         email: emailController.text.trim(),
         name: nameController.text.trim(),
         phone: phoneController.text.trim(),
-        role: 'owner', // ✅ Role is owner
+        role: 'owner',
         profileImageUrl: profileUrl,
-        buildingId: buildingId, // ✅ Same building
+        buildingId: buildingId,
         isActive: true,
         createdAt: DateTime.now(),
       );
@@ -259,7 +259,7 @@ class OwnerManagementController extends GetxController {
       await _firebaseService.updateUser(owner.uid, {
         'isActive': false,
         'buildingId': null,
-        'role': 'watchman', // Demote to watchman
+        'role': 'watchman',
       });
       AppSnackbar.success('Removed', '${owner.name} removed as owner');
     } catch (e) {

@@ -34,6 +34,7 @@ class ScanHistoryView extends GetView<ScanHistoryController> {
           // ✅ Date filter banner
           _buildDateBanner(),
           _buildSummaryBar(),
+          _buildStatusTabs(),
           Expanded(
             child: Obx(() {
               if (controller.isLoading.value) {
@@ -90,7 +91,7 @@ class ScanHistoryView extends GetView<ScanHistoryController> {
       final to = controller.toDate.value;
       final fmt = DateFormat('dd MMM yyyy');
       return Container(
-        color: AppTheme.primary.withValues(alpha: 0.08),
+        decoration: BoxDecoration(color: AppTheme.primary.withValues(alpha: 0.08)),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(
           children: [
@@ -135,7 +136,7 @@ class ScanHistoryView extends GetView<ScanHistoryController> {
 
   Widget _buildSummaryBar() {
     return Container(
-      color: Colors.white,
+      decoration: const BoxDecoration(color: Colors.white),
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
       child: Obx(() => Column(
             children: [
@@ -184,6 +185,58 @@ class ScanHistoryView extends GetView<ScanHistoryController> {
                 ),
               ),
             ],
+          )),
+    );
+  }
+
+  Widget _buildStatusTabs() {
+    const tabs = [
+      ('all', 'All', Icons.list_rounded, AppTheme.primary),
+      ('completed', 'Completed', Icons.check_circle_rounded, AppTheme.success),
+      ('late', 'Late', Icons.timer_off_rounded, AppTheme.warning),
+      ('missed', 'Missed', Icons.cancel_rounded, AppTheme.error),
+    ];
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+      decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(bottom: BorderSide(color: AppTheme.divider))),
+      child: Obx(() => SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: tabs.map((t) {
+                final (value, label, icon, color) = t;
+                final selected = controller.selectedStatus.value == value;
+                return GestureDetector(
+                  onTap: () => controller.setStatusFilter(value),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    margin: const EdgeInsets.only(right: 10),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: selected ? color : Colors.transparent,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                          color: selected ? color : AppTheme.divider),
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(icon,
+                          size: 14,
+                          color: selected ? Colors.white : color),
+                      const SizedBox(width: 6),
+                      Text(label,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: selected
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: selected ? Colors.white : color)),
+                    ]),
+                  ),
+                );
+              }).toList(),
+            ),
           )),
     );
   }

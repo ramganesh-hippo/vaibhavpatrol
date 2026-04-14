@@ -9,15 +9,22 @@ class ScanRoundGroup {
   final List<ScanLogModel> scans;
   final DateTime startedAt;
   final int requiredCount;
+  // true = this round has no scan logs (watchman never showed up)
+  final bool isVirtualMissed;
+  // slot label for virtual missed rounds
+  final String? slotLabel;
 
   ScanRoundGroup({
     required this.roundId,
     required this.scans,
     required this.startedAt,
     required this.requiredCount,
+    this.isVirtualMissed = false,
+    this.slotLabel,
   });
 
-  bool get isComplete => scans.length >= requiredCount && requiredCount > 0;
+  bool get isComplete =>
+      requiredCount > 0 ? scans.length >= requiredCount : scans.isNotEmpty;
 
   int get onTimeCount =>
       scans.where((s) => s.status.trim().toLowerCase() == 'ontime').length;
@@ -53,19 +60,23 @@ class ScanHistoryController extends GetxController {
   final AuthService _authService = Get.find();
   final FirebaseService _firebaseService = Get.find();
 
-  // All rounds (unfiltered)
   final List<ScanRoundGroup> _allRounds = [];
-  // Displayed rounds (after date filter)
   final RxList<ScanRoundGroup> roundGroups = <ScanRoundGroup>[].obs;
 
   final RxBool isLoading = false.obs;
 
-  // ✅ Date filter state
   final Rx<DateTime?> fromDate = Rx<DateTime?>(null);
   final Rx<DateTime?> toDate = Rx<DateTime?>(null);
   final RxBool isDateFiltered = false.obs;
 
+  final RxString selectedStatus = 'all'.obs;
+
+  // Active schedules for this watchman (used to generate missed rounds)
   final List<ScheduleModel> _schedules = [];
+  // All schedule required counts (active + inactive)
+  final Map<String, int> _allScheduleRequiredCounts = {};
+
+  bool _loaded = false;
 
   String get buildingId {
     final user = _authService.currentUser.value;
@@ -78,17 +89,42 @@ class ScanHistoryController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    _loadSchedulesThenListen();
+    _startWhenReady();
+  }
+
+  void _startWhenReady() {
+    if (_authService.currentUser.value != null) {
+      _loadSchedulesThenListen();
+    } else {
+      ever(_authService.currentUser, (UserModel? user) {
+        if (user != null && !_loaded) {
+          _loaded = true;
+          _loadSchedulesThenListen();
+        }
+      });
+    }
   }
 
   Future<void> _loadSchedulesThenListen() async {
+    _loaded = true;
     isLoading.value = true;
     try {
       final schedules = await _firebaseService.getSchedulesForWatchman(
           buildingId, watchmanId);
-      _schedules.assignAll(schedules);
+      _schedules
+        ..clear()
+        ..addAll(schedules);
+
+      final allCounts =
+          await _firebaseService.getAllScheduleRequiredCounts(buildingId);
+      _allScheduleRequiredCounts
+        ..clear()
+        ..addAll(allCounts);
+
+      debugPrint('✅ ScanHistory: ${schedules.length} schedules, '
+          '${allCounts.length} schedule counts, buildingId=$buildingId');
     } catch (e) {
-      debugPrint('❌ Load schedules: $e');
+      debugPrint('❌ Load schedules error: $e');
     }
     _listenLogs();
   }
@@ -98,6 +134,8 @@ class ScanHistoryController extends GetxController {
         .getScanLogsStream(buildingId, watchmanId: watchmanId)
         .listen(
       (logs) {
+        debugPrint(
+            '✅ ScanHistory: ${logs.length} logs for watchmanId=$watchmanId');
         _groupByRound(logs);
         isLoading.value = false;
       },
@@ -111,10 +149,13 @@ class ScanHistoryController extends GetxController {
   void _groupByRound(List<ScanLogModel> logs) {
     final Map<String, List<ScanLogModel>> grouped = {};
     for (final log in logs) {
+      if (log.roundId.isEmpty) continue;
       grouped.putIfAbsent(log.roundId, () => []).add(log);
     }
 
     final List<ScanRoundGroup> groups = [];
+
+    // ── Real rounds from scan logs ──────────────────────────────────
     for (final entry in grouped.entries) {
       final roundScans = entry.value;
       roundScans.sort((a, b) => a.positionIndex.compareTo(b.positionIndex));
@@ -129,13 +170,82 @@ class ScanHistoryController extends GetxController {
       ));
     }
 
+    // ── Virtual missed rounds from expired slots with no scan data ──
+    _addMissedRounds(groups);
+
     groups.sort((a, b) => b.startedAt.compareTo(a.startedAt));
     _allRounds
       ..clear()
       ..addAll(groups);
 
-    // Apply current filter
-    _applyDateFilter();
+    debugPrint('✅ ScanHistory: ${groups.length} total rounds '
+        '(${groups.where((g) => g.isVirtualMissed).length} virtual missed)');
+    _applyFilters();
+  }
+
+  /// Generates virtual missed rounds only for:
+  ///  - Schedules explicitly assigned to THIS watchman (watchmanId matches)
+  ///  - Slots that ended AFTER the schedule was created
+  ///  - At most 7 days back (not 30, to avoid false history)
+  void _addMissedRounds(List<ScanRoundGroup> groups) {
+    final now = DateTime.now();
+
+    // Only schedules directly assigned to this watchman
+    final mySchedules =
+        _schedules.where((s) => s.watchmanId == watchmanId).toList();
+
+    for (int dayOffset = 0; dayOffset <= 7; dayOffset++) {
+      final date = now.subtract(Duration(days: dayOffset));
+      final dayShort = _dayShort(date);
+      final dayStart = DateTime(date.year, date.month, date.day);
+
+      for (final schedule in mySchedules) {
+        // Skip if the schedule didn't exist on this date yet
+        if (dayStart.isBefore(
+            DateTime(schedule.createdAt.year, schedule.createdAt.month,
+                schedule.createdAt.day))) {
+          continue;
+        }
+
+        if (!schedule.weekdays.contains(dayShort)) continue;
+
+        final required = schedule.requiredScanCount > 0
+            ? schedule.requiredScanCount
+            : schedule.requiredQRIds.length;
+        if (required == 0) continue;
+
+        for (final slot in schedule.slots) {
+          final slotStart = _slotDateTime(slot.startTime, date);
+          final slotEnd = _slotDateTime(slot.endTime, date);
+
+          // Only slots that have completely ended
+          if (now.isBefore(slotEnd)) continue;
+
+          // Check if we already have a real (non-virtual) round for this slot
+          final hasRealRound = groups.any((g) =>
+              !g.isVirtualMissed &&
+              g.scans.isNotEmpty &&
+              !g.startedAt.isBefore(slotStart) &&
+              !g.startedAt.isAfter(slotEnd));
+
+          if (!hasRealRound) {
+            final virtualId =
+                'missed_${schedule.id}_${slot.startTime}_${date.year}${date.month.toString().padLeft(2, '0')}${date.day.toString().padLeft(2, '0')}';
+
+            if (groups.any((g) => g.roundId == virtualId)) continue;
+
+            groups.add(ScanRoundGroup(
+              roundId: virtualId,
+              scans: const [],
+              startedAt: slotStart,
+              requiredCount: required,
+              isVirtualMissed: true,
+              slotLabel: '${slot.startTime} – ${slot.endTime}',
+            ));
+          }
+        }
+      }
+    }
   }
 
   int _getRequiredCount(List<ScanLogModel> roundScans) {
@@ -143,66 +253,90 @@ class ScanHistoryController extends GetxController {
     final scheduleId = roundScans.first.scheduleId;
     if (scheduleId.isNotEmpty) {
       final schedule = _schedules.firstWhereOrNull((s) => s.id == scheduleId);
-      if (schedule != null && schedule.requiredScanCount > 0) {
-        return schedule.requiredScanCount;
+      if (schedule != null) {
+        final count = schedule.requiredScanCount > 0
+            ? schedule.requiredScanCount
+            : schedule.requiredQRIds.length;
+        if (count > 0) return count;
       }
+      final count = _allScheduleRequiredCounts[scheduleId];
+      if (count != null && count > 0) return count;
     }
     return roundScans.length;
   }
 
-  // ✅ Apply date filter to _allRounds → roundGroups
-  void _applyDateFilter() {
-    if (!isDateFiltered.value ||
-        fromDate.value == null ||
-        toDate.value == null) {
-      roundGroups.assignAll(_allRounds);
-      return;
+  void _applyFilters() {
+    List<ScanRoundGroup> result = List.from(_allRounds);
+
+    if (isDateFiltered.value &&
+        fromDate.value != null &&
+        toDate.value != null) {
+      final from = fromDate.value!;
+      final to = toDate.value!;
+      result = result
+          .where((r) =>
+              !r.startedAt.isBefore(from) && !r.startedAt.isAfter(to))
+          .toList();
     }
 
-    final from = fromDate.value!;
-    final to = toDate.value!;
+    switch (selectedStatus.value) {
+      case 'completed':
+        result = result.where((r) => r.isComplete).toList();
+        break;
+      case 'late':
+        result = result.where((r) => r.lateCount > 0).toList();
+        break;
+      case 'missed':
+        result = result.where((r) => !r.isComplete).toList();
+        break;
+    }
 
-    final filtered = _allRounds.where((r) {
-      return r.startedAt.isAfter(from) && r.startedAt.isBefore(to);
-    }).toList();
-
-    roundGroups.assignAll(filtered);
+    roundGroups.assignAll(result);
+    debugPrint(
+        '✅ ScanHistory filter=${selectedStatus.value}: ${result.length} rounds');
   }
 
-  // ✅ Set date range filter
+  void setStatusFilter(String status) {
+    selectedStatus.value = status;
+    _applyFilters();
+  }
+
   void setDateFilter(DateTime from, DateTime to) {
     fromDate.value = from;
-    // to = end of selected day
     toDate.value = DateTime(to.year, to.month, to.day, 23, 59, 59);
     isDateFiltered.value = true;
-    _applyDateFilter();
+    _applyFilters();
   }
 
-  // ✅ Clear date filter
   void clearDateFilter() {
     fromDate.value = null;
     toDate.value = null;
     isDateFiltered.value = false;
-    _applyDateFilter();
+    _applyFilters();
   }
 
-  // ── Stats (based on filtered roundGroups) ──────────────────────
+  DateTime _slotDateTime(String timeStr, DateTime date) {
+    final parts = timeStr.split(':');
+    return DateTime(date.year, date.month, date.day, int.parse(parts[0]),
+        int.parse(parts[1]));
+  }
+
+  String _dayShort(DateTime date) {
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    return days[date.weekday - 1];
+  }
+
   int get totalRounds => roundGroups.length;
-
   int get completedRounds => roundGroups.where((r) => r.isComplete).length;
-
   int get totalScans => roundGroups.expand((r) => r.scans).length;
-
   int get onTimeScans => roundGroups
       .expand((r) => r.scans)
       .where((s) => s.status.trim().toLowerCase() == 'ontime')
       .length;
-
   int get lateScans => roundGroups
       .expand((r) => r.scans)
       .where((s) => s.status.trim().toLowerCase() == 'late')
       .length;
-
   double get complianceRate =>
       totalScans == 0 ? 0.0 : (onTimeScans / totalScans) * 100;
 }

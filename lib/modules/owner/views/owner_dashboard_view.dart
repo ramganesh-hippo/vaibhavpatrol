@@ -148,7 +148,7 @@ class OwnerDashboardView extends GetView<OwnerDashboardController> {
       //   icon: Icons.admin_panel_settings_rounded,
       //   label: 'Manage\nOwners',
       //   subtitle: 'Add & manage co-owners',
-      //   color: const Color(0xFF6A1B9A), // Purple
+      //   color: const Color(0xFF6A1B9A),
       //   onTap: () => Get.toNamed(AppRoutes.manageOwners),
       // ),
     ];

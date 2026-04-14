@@ -29,6 +29,7 @@ class ScanLogsView extends GetView<ScanLogsController> {
           _buildSummaryBar(),
           _buildFilterTabs(),
           _buildWatchmanFilter(),
+          _buildStatusTabs(),
           Expanded(
             child: Obx(() {
               if (controller.isLoading.value) {
@@ -245,6 +246,58 @@ class ScanLogsView extends GetView<ScanLogsController> {
         ),
       );
     });
+  }
+
+  Widget _buildStatusTabs() {
+    const tabs = [
+      ('all', 'All', Icons.list_rounded, AppTheme.primary),
+      ('completed', 'Completed', Icons.check_circle_rounded, AppTheme.success),
+      ('late', 'Late', Icons.timer_off_rounded, AppTheme.warning),
+      ('missed', 'Missed', Icons.cancel_rounded, AppTheme.error),
+    ];
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+      decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(bottom: BorderSide(color: AppTheme.divider))),
+      child: Obx(() => SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: tabs.map((t) {
+                final (value, label, icon, color) = t;
+                final selected = controller.selectedStatus.value == value;
+                return GestureDetector(
+                  onTap: () => controller.setStatusFilter(value),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    margin: const EdgeInsets.only(right: 10),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: selected ? color : Colors.transparent,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                          color: selected ? color : AppTheme.divider),
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(icon,
+                          size: 14,
+                          color: selected ? Colors.white : color),
+                      const SizedBox(width: 6),
+                      Text(label,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: selected
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: selected ? Colors.white : color)),
+                    ]),
+                  ),
+                );
+              }).toList(),
+            ),
+          )),
+    );
   }
 
   // ✅ Date range picker
