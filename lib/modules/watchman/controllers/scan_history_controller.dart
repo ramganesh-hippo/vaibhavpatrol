@@ -190,9 +190,11 @@ class ScanHistoryController extends GetxController {
   void _addMissedRounds(List<ScanRoundGroup> groups) {
     final now = DateTime.now();
 
-    // Only schedules directly assigned to this watchman
-    final mySchedules =
-        _schedules.where((s) => s.watchmanId == watchmanId).toList();
+    // Include schedules assigned to this watchman AND unassigned ones
+    // (watchmanId == null means the schedule applies to all watchmen).
+    final mySchedules = _schedules
+        .where((s) => s.watchmanId == watchmanId || s.watchmanId == null)
+        .toList();
 
     for (int dayOffset = 0; dayOffset <= 7; dayOffset++) {
       final date = now.subtract(Duration(days: dayOffset));
@@ -217,15 +219,18 @@ class ScanHistoryController extends GetxController {
         for (final slot in schedule.slots) {
           final slotStart = _slotDateTime(slot.startTime, date);
           final slotEnd = _slotDateTime(slot.endTime, date);
+          final graceStart =
+              slotStart.subtract(Duration(minutes: slot.gracePeriodMinutes));
 
           // Only slots that have completely ended
           if (now.isBefore(slotEnd)) continue;
 
-          // Check if we already have a real (non-virtual) round for this slot
+          // Use graceStart so scans done within the grace period correctly
+          // suppress a virtual missed entry.
           final hasRealRound = groups.any((g) =>
               !g.isVirtualMissed &&
               g.scans.isNotEmpty &&
-              !g.startedAt.isBefore(slotStart) &&
+              !g.startedAt.isBefore(graceStart) &&
               !g.startedAt.isAfter(slotEnd));
 
           if (!hasRealRound) {
@@ -288,6 +293,9 @@ class ScanHistoryController extends GetxController {
         break;
       case 'missed':
         result = result.where((r) => !r.isComplete).toList();
+        break;
+      case 'ontime':
+        result = result.where((r) => r.onTimeCount > 0).toList();
         break;
     }
 

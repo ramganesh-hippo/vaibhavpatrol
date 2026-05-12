@@ -264,10 +264,6 @@ class ScanLogsController extends GetxController {
       final dayStart = DateTime(date.year, date.month, date.day);
 
       for (final schedule in _allSchedules) {
-        // Only schedules with a specific assigned watchman
-        final assignedWatchmanId = schedule.watchmanId;
-        if (assignedWatchmanId == null) continue;
-
         // Skip if schedule didn't exist yet on this date
         if (dayStart.isBefore(DateTime(schedule.createdAt.year,
             schedule.createdAt.month, schedule.createdAt.day))) {
@@ -281,44 +277,56 @@ class ScanLogsController extends GetxController {
             : schedule.requiredQRIds.length;
         if (required == 0) continue;
 
-        final watchman = activeWatchmen
-            .firstWhereOrNull((w) => w.uid == assignedWatchmanId);
-        final watchmanName = watchman?.name ?? 'Unknown';
-        final isDeleted = activeWatchmen.isNotEmpty && watchman == null;
+        // Assigned schedule → check only that watchman.
+        // Unassigned schedule (null) → check every active watchman.
+        final watchmenToCheck = schedule.watchmanId != null
+            ? [schedule.watchmanId!]
+            : activeWatchmen.map((w) => w.uid).toList();
+
+        if (watchmenToCheck.isEmpty) continue;
 
         for (final slot in schedule.slots) {
           final slotStart = _slotDateTime(slot.startTime, date);
           final slotEnd = _slotDateTime(slot.endTime, date);
+          final graceStart =
+              slotStart.subtract(Duration(minutes: slot.gracePeriodMinutes));
 
           // Only slots that have completely ended
           if (now.isBefore(slotEnd)) continue;
 
-          // Check if a real round exists for this watchman in this slot
-          final hasRealRound = groups.any((g) =>
-              !g.isVirtualMissed &&
-              g.watchmanId == assignedWatchmanId &&
-              g.scans.isNotEmpty &&
-              !g.startedAt.isBefore(slotStart) &&
-              !g.startedAt.isAfter(slotEnd));
+          for (final assignedWatchmanId in watchmenToCheck) {
+            final watchman = activeWatchmen
+                .firstWhereOrNull((w) => w.uid == assignedWatchmanId);
+            final watchmanName = watchman?.name ?? 'Unknown';
+            final isDeleted = activeWatchmen.isNotEmpty && watchman == null;
 
-          if (!hasRealRound) {
-            final virtualId =
-                'missed_${schedule.id}_${assignedWatchmanId}_${slot.startTime}_${date.year}${date.month.toString().padLeft(2, '0')}${date.day.toString().padLeft(2, '0')}';
+            // Use graceStart so grace-period scans suppress the missed entry.
+            final hasRealRound = groups.any((g) =>
+                !g.isVirtualMissed &&
+                g.watchmanId == assignedWatchmanId &&
+                g.scans.isNotEmpty &&
+                !g.startedAt.isBefore(graceStart) &&
+                !g.startedAt.isAfter(slotEnd));
 
-            if (groups.any((g) => g.roundId == virtualId)) continue;
+            if (!hasRealRound) {
+              final virtualId =
+                  'missed_${schedule.id}_${assignedWatchmanId}_${slot.startTime}_${date.year}${date.month.toString().padLeft(2, '0')}${date.day.toString().padLeft(2, '0')}';
 
-            groups.add(ScanRoundGroup(
-              roundId: virtualId,
-              watchmanId: assignedWatchmanId,
-              watchmanName: watchmanName,
-              locationName: schedule.locationName ?? '',
-              isWatchmanDeleted: isDeleted,
-              scans: const [],
-              startedAt: slotStart,
-              totalRequired: required,
-              isVirtualMissed: true,
-              slotLabel: '${slot.startTime} – ${slot.endTime}',
-            ));
+              if (groups.any((g) => g.roundId == virtualId)) continue;
+
+              groups.add(ScanRoundGroup(
+                roundId: virtualId,
+                watchmanId: assignedWatchmanId,
+                watchmanName: watchmanName,
+                locationName: schedule.locationName ?? '',
+                isWatchmanDeleted: isDeleted,
+                scans: const [],
+                startedAt: slotStart,
+                totalRequired: required,
+                isVirtualMissed: true,
+                slotLabel: '${slot.startTime} – ${slot.endTime}',
+              ));
+            }
           }
         }
       }
@@ -354,6 +362,9 @@ class ScanLogsController extends GetxController {
         break;
       case 'missed':
         filtered = filtered.where((g) => !g.isComplete).toList();
+        break;
+      case 'ontime':
+        filtered = filtered.where((g) => g.onTimeCount > 0).toList();
         break;
     }
 

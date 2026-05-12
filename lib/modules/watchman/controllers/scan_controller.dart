@@ -265,37 +265,33 @@ class ScanController extends GetxController {
         return;
       }
 
-      final expectedIndex = nextExpectedIndex.value % totalGates;
-      final expectedQR = required[expectedIndex];
+      // Find the scanned QR anywhere in the required list (any order allowed)
+      final scannedQR =
+          required.firstWhereOrNull((q) => q.id == scannedQrId);
 
-      if (scannedQrId != expectedQR.id) {
-        final inRequired = required.any((q) => q.id == scannedQrId);
+      if (scannedQR == null) {
         final exists = buildingQRCodes.any((q) => q.id == scannedQrId);
         if (!exists) {
           _setError('QR code not recognized');
           return;
         }
-        if (!inRequired) {
-          _setError(
-              'This gate is not in this schedule.\nScan: ${expectedQR.position}');
-          return;
-        }
-        _setError(
-            'Wrong order! Scan ${expectedQR.position} next\n(#${expectedIndex + 1} of $totalGates)');
+        _setError('This gate is not in this schedule');
         return;
       }
 
+      // Reject if this gate was already scanned in this round
       final alreadyScanned =
           currentRoundScans.any((s) => s.qrCodeId == scannedQrId);
       if (alreadyScanned) {
         await _verifyAndResyncRound(totalGates);
         if (currentRoundScans.any((s) => s.qrCodeId == scannedQrId)) {
-          _setError('${expectedQR.position} already scanned!\nScan next gate.');
+          _setError('${scannedQR.position} already scanned!\nScan a different gate.');
           return;
         }
       }
 
-      if (nextExpectedIndex.value % totalGates == 0 || roundId.value.isEmpty) {
+      // Start a new round when first gate of the round is scanned
+      if (currentRoundScans.isEmpty || roundId.value.isEmpty) {
         roundId.value = const Uuid().v4();
         currentRoundScans.clear();
         _lastScanTime = null;
@@ -303,8 +299,8 @@ class ScanController extends GetxController {
 
       final now = DateTime.now();
       final status = _determineScanStatus();
+      final positionIndex = required.indexOf(scannedQR);
 
-      // ✅ Calculate duration since last scan
       int? durationSeconds;
       if (_lastScanTime != null) {
         durationSeconds = now.difference(_lastScanTime!).inSeconds;
@@ -317,11 +313,11 @@ class ScanController extends GetxController {
         watchmanId: watchmanId,
         watchmanName: currentUser?.name ?? 'Unknown',
         buildingId: buildingId,
-        qrCodeId: expectedQR.id,
-        position: expectedQR.position,
-        locationId: expectedQR.locationId,
-        locationName: expectedQR.locationName,
-        positionIndex: expectedIndex,
+        qrCodeId: scannedQR.id,
+        position: scannedQR.position,
+        locationId: scannedQR.locationId,
+        locationName: scannedQR.locationName,
+        positionIndex: positionIndex,
         scheduleId: _activeSchedule?.id ?? '',
         scannedAt: now,
         status: status,
@@ -332,12 +328,11 @@ class ScanController extends GetxController {
       await _firebaseService.saveScanLog(log);
       currentRoundScans.add(log);
       lastScanLog.value = log;
-      nextExpectedIndex.value++;
+      nextExpectedIndex.value = currentRoundScans.length;
 
-      // ✅ Create late alert for owner
       if (status == 'late') {
         _createAlert(AppConstants.alertLateScan,
-            '⚠️ ${currentUser?.name} scanned ${expectedQR.position} LATE at ${_formatTime(now)}');
+            '⚠️ ${currentUser?.name} scanned ${scannedQR.position} LATE at ${_formatTime(now)}');
       }
 
       if (currentRoundScans.length == totalGates) {
@@ -350,13 +345,12 @@ class ScanController extends GetxController {
             '🎉 Round Complete!', 'All $totalGates gates scanned!');
         _refreshDashboard();
       } else {
-        final nextIdx = nextExpectedIndex.value % totalGates;
-        final nextGate = required[nextIdx];
+        final remaining = totalGates - currentRoundScans.length;
         scanState.value = ScanState.success;
         statusMessage.value =
-            '✅ ${expectedQR.position} scanned!\nNext: ${nextGate.position} (#${nextExpectedIndex.value + 1} of $totalGates)';
+            '✅ ${scannedQR.position} scanned!\n$remaining more gate${remaining == 1 ? '' : 's'} remaining';
         AppSnackbar.success('✅ Scanned!',
-            '${currentRoundScans.length}/$totalGates · Next: ${nextGate.position}');
+            '${currentRoundScans.length}/$totalGates gates done');
         await Future.delayed(const Duration(seconds: 1));
         if (scanState.value == ScanState.success) {
           scanState.value = ScanState.scanning;
@@ -447,8 +441,11 @@ class ScanController extends GetxController {
     if (!isWithinSchedule.value) return 'No active schedule at this time';
     final required = requiredQRCodes;
     if (required.isEmpty) return 'No gates configured';
-    final idx = nextExpectedIndex.value % required.length;
-    return 'Scan: ${required[idx].position} (#${idx + 1} of ${required.length})';
+    final scanned = currentRoundScans.length;
+    final total = required.length;
+    final remaining = total - scanned;
+    if (remaining == 0) return 'All gates scanned!';
+    return 'Scan any gate ($scanned/$total done)';
   }
 
   void _refreshDashboard() {

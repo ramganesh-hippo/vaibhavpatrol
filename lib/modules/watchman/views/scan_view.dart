@@ -258,10 +258,12 @@ class ScanView extends GetView<ScanController> {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: List.generate(gates.length, (i) {
-                final done = i < controller.currentRoundScans.length;
-                final current = i == controller.currentRoundScans.length &&
-                    !controller.roundCompleted.value;
+                // Check if THIS specific gate was scanned (by qrCodeId)
+                final done = controller.currentRoundScans
+                    .any((s) => s.qrCodeId == gates[i].id);
                 final allDone = controller.roundCompleted.value;
+                // In random mode all unscanned gates are "pending"
+                final pending = !done && !allDone;
 
                 final colors = [
                   const Color(0xFF42A5F5),
@@ -286,11 +288,11 @@ class ScanView extends GetView<ScanController> {
                           decoration: BoxDecoration(
                             color: done || allDone
                                 ? color
-                                : current
+                                : pending
                                     ? color.withValues(alpha: 0.25)
                                     : Colors.white12,
                             shape: BoxShape.circle,
-                            border: current
+                            border: pending
                                 ? Border.all(color: color, width: 2)
                                 : null,
                           ),
@@ -300,7 +302,7 @@ class ScanView extends GetView<ScanController> {
                                     color: Colors.white, size: 20)
                                 : Text('${i + 1}',
                                     style: TextStyle(
-                                        color: current ? color : Colors.white38,
+                                        color: pending ? color : Colors.white38,
                                         fontWeight: FontWeight.w800,
                                         fontSize: 14)),
                           ),
@@ -311,7 +313,7 @@ class ScanView extends GetView<ScanController> {
                           child: Text(
                             gates[i].position,
                             style: TextStyle(
-                                color: done || current || allDone
+                                color: done || pending || allDone
                                     ? color
                                     : Colors.white38,
                                 fontSize: 9,
@@ -328,7 +330,7 @@ class ScanView extends GetView<ScanController> {
                         width: 20,
                         height: 2,
                         margin: const EdgeInsets.only(bottom: 22),
-                        color: i < controller.currentRoundScans.length
+                        color: done || allDone
                             ? AppTheme.success
                             : Colors.white12,
                       ),

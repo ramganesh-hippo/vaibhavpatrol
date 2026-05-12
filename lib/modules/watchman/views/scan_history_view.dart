@@ -63,12 +63,15 @@ class ScanHistoryView extends GetView<ScanHistoryController> {
                       : null,
                 );
               }
+              final showMissedOnly =
+                  controller.selectedStatus.value == 'missed';
               return ListView.builder(
                 padding: const EdgeInsets.all(16),
                 itemCount: controller.roundGroups.length,
                 itemBuilder: (_, i) {
                   final round = controller.roundGroups[i];
-                  return _RoundCard(round: round)
+                  return _RoundCard(
+                          round: round, showMissedOnly: showMissedOnly)
                       .animate()
                       .slideY(begin: 0.1)
                       .fadeIn(delay: Duration(milliseconds: i * 60));
@@ -138,54 +141,73 @@ class ScanHistoryView extends GetView<ScanHistoryController> {
     return Container(
       decoration: const BoxDecoration(color: Colors.white),
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-      child: Obx(() => Column(
-            children: [
-              Row(
-                children: [
-                  _stat('Rounds', '${controller.totalRounds}', AppTheme.primary,
-                      Icons.loop_rounded),
-                  _divider(),
-                  _stat('Complete', '${controller.completedRounds}',
-                      AppTheme.success, Icons.check_circle_rounded),
-                  _divider(),
-                  _stat('On-Time', '${controller.onTimeScans}', AppTheme.accent,
-                      Icons.schedule_rounded),
-                  _divider(),
-                  _stat('Late', '${controller.lateScans}', AppTheme.warning,
-                      Icons.timer_off_rounded),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
+      child: Obx(() {
+        final status = controller.selectedStatus.value;
+        final rateColor = _getRateColor(controller.complianceRate);
+        return Column(
+          children: [
+            Row(
+              children: [
+                _stat('Rounds', '${controller.totalRounds}', AppTheme.primary,
+                    Icons.loop_rounded,
+                    onTap: () => controller.setStatusFilter('all'),
+                    isSelected: status == 'all'),
+                _divider(),
+                _stat('Complete', '${controller.completedRounds}',
+                    AppTheme.success, Icons.check_circle_rounded,
+                    onTap: () => controller.setStatusFilter('completed'),
+                    isSelected: status == 'completed'),
+                _divider(),
+                _stat('On-Time', '${controller.onTimeScans}', AppTheme.accent,
+                    Icons.schedule_rounded,
+                    onTap: () => controller.setStatusFilter('ontime'),
+                    isSelected: status == 'ontime'),
+                _divider(),
+                _stat('Late', '${controller.lateScans}', AppTheme.warning,
+                    Icons.timer_off_rounded,
+                    onTap: () => controller.setStatusFilter('late'),
+                    isSelected: status == 'late'),
+              ],
+            ),
+            const SizedBox(height: 10),
+            GestureDetector(
+              onTap: () => controller.setStatusFilter('ontime'),
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Compliance Rate',
-                      style: TextStyle(
-                          fontSize: 11,
-                          color: AppTheme.textSecondary,
-                          fontWeight: FontWeight.w500)),
+                  const Row(children: [
+                    Text('Compliance Rate',
+                        style: TextStyle(
+                            fontSize: 11,
+                            color: AppTheme.textSecondary,
+                            fontWeight: FontWeight.w500)),
+                    SizedBox(width: 6),
+                    Icon(Icons.touch_app_rounded,
+                        size: 12, color: AppTheme.textSecondary),
+                  ]),
                   Text(
                     '${controller.complianceRate.toStringAsFixed(0)}%',
                     style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: _getRateColor(controller.complianceRate)),
+                        color: rateColor),
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: controller.complianceRate / 100,
-                  minHeight: 6,
-                  backgroundColor: AppTheme.divider,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                      _getRateColor(controller.complianceRate)),
-                ),
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: controller.complianceRate / 100,
+                minHeight: 6,
+                backgroundColor: AppTheme.divider,
+                valueColor: AlwaysStoppedAnimation<Color>(rateColor),
               ),
-            ],
-          )),
+            ),
+          ],
+        );
+      }),
     );
   }
 
@@ -247,20 +269,45 @@ class ScanHistoryView extends GetView<ScanHistoryController> {
     return AppTheme.error;
   }
 
-  Widget _stat(String label, String value, Color color, IconData icon) =>
+  Widget _stat(String label, String value, Color color, IconData icon,
+          {VoidCallback? onTap, bool isSelected = false}) =>
       Expanded(
-        child: Column(
-          children: [
-            Icon(icon, color: color, size: 18),
-            const SizedBox(height: 4),
-            Text(value,
-                style: TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.w800, color: color)),
-            Text(label,
-                style:
-                    const TextStyle(fontSize: 9, color: AppTheme.textSecondary),
-                textAlign: TextAlign.center),
-          ],
+        child: GestureDetector(
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? color.withValues(alpha: 0.1)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              children: [
+                Icon(icon, color: color, size: 18),
+                const SizedBox(height: 4),
+                Text(value,
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: color)),
+                Text(label,
+                    style: const TextStyle(
+                        fontSize: 9, color: AppTheme.textSecondary),
+                    textAlign: TextAlign.center),
+                if (isSelected)
+                  Container(
+                    height: 2,
+                    width: 18,
+                    margin: const EdgeInsets.only(top: 2),
+                    decoration: BoxDecoration(
+                        color: color,
+                        borderRadius: BorderRadius.circular(1)),
+                  ),
+              ],
+            ),
+          ),
         ),
       );
 
@@ -483,13 +530,14 @@ class _DateFilterSheet extends StatelessWidget {
 // ── Round Card ─────────────────────────────────────────────────────────
 class _RoundCard extends StatelessWidget {
   final ScanRoundGroup round;
-  const _RoundCard({required this.round});
+  final bool showMissedOnly;
+  const _RoundCard({required this.round, this.showMissedOnly = false});
 
-  // ✅ Reactive expand state — no setState needed
-  static final _expanded = <_RoundCard, RxBool>{};
+  // Keyed by roundId so expand state survives list rebuilds
+  static final _expanded = <String, RxBool>{};
 
   RxBool get _isExpanded =>
-      _expanded.putIfAbsent(this, () => true.obs);
+      _expanded.putIfAbsent(round.roundId, () => true.obs);
 
   @override
   Widget build(BuildContext context) {
@@ -701,32 +749,37 @@ class _RoundCard extends StatelessWidget {
 
     final items = <Widget>[];
 
-    for (int i = 0; i < sortedScans.length; i++) {
-      final scan = sortedScans[i];
-      final color = colors[i % colors.length];
-      final isOnTime = scan.status.trim().toLowerCase() == 'ontime';
+    // When showMissedOnly, skip scanned gates — show only missed tiles
+    if (!showMissedOnly) {
+      for (int i = 0; i < sortedScans.length; i++) {
+        final scan = sortedScans[i];
+        final color = colors[i % colors.length];
+        final isOnTime = scan.status.trim().toLowerCase() == 'ontime';
 
-      // ── Gap connector between scans ──────────────────
-      if (i > 0) {
-        final gap = scan.scannedAt.difference(sortedScans[i - 1].scannedAt);
-        items.add(_ScanGapConnector(gap: gap));
+        if (i > 0) {
+          final gap = scan.scannedAt.difference(sortedScans[i - 1].scannedAt);
+          items.add(_ScanGapConnector(gap: gap));
+        }
+
+        items.add(_ScanDetailTile(
+          scan: scan,
+          index: i,
+          color: color,
+          isOnTime: isOnTime,
+        ));
       }
-
-      // ── Scan tile ────────────────────────────────────
-      items.add(_ScanDetailTile(
-        scan: scan,
-        index: i,
-        color: color,
-        isOnTime: isOnTime,
-      ));
     }
 
     // ── Missed gates ─────────────────────────────────
     if (!round.isComplete && round.missedCount > 0) {
-      items.add(const _ScanGapConnector(gap: null));
+      // Only add gap connector when scanned tiles are also visible above
+      if (!showMissedOnly && sortedScans.isNotEmpty) {
+        items.add(const _ScanGapConnector(gap: null));
+      }
       for (int m = 0; m < round.missedCount; m++) {
         if (m > 0) items.add(const _ScanGapConnector(gap: null));
-        items.add(_ScanMissedTile(index: sortedScans.length + m));
+        items.add(_ScanMissedTile(
+            index: showMissedOnly ? m : sortedScans.length + m));
       }
     }
 

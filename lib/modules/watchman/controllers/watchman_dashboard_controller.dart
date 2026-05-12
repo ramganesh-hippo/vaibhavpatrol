@@ -63,25 +63,59 @@ class WatchmanDashboardController extends GetxController {
 
   void _markCompletedSlots() {
     completedSlotKeys.clear();
-    final roundIds = todayScans.map((s) => s.roundId).toSet();
+
+    // Sort rounds by first-scan time so earliest round gets matched to earliest slot.
+    final allRoundIds = todayScans.map((s) => s.roundId).toSet().toList();
+    allRoundIds.sort((a, b) {
+      DateTime first(String rid) => todayScans
+          .where((s) => s.roundId == rid)
+          .map((s) => s.scannedAt)
+          .reduce((x, y) => x.isBefore(y) ? x : y);
+      return first(a).compareTo(first(b));
+    });
+
+    // Each round must mark at most ONE slot — track which are already used.
+    final usedRoundIds = <String>{};
 
     for (final schedule in todaySchedules) {
       final required =
           schedule.requiredScanCount > 0 ? schedule.requiredScanCount : 1;
 
-      for (final slot in schedule.slots) {
+      // Process slots in time order so earlier slots get priority.
+      final sortedSlots = [...schedule.slots]
+        ..sort((a, b) =>
+            _parseTime(a.startTime).compareTo(_parseTime(b.startTime)));
+
+      for (final slot in sortedSlots) {
         final slotStart = _parseTime(slot.startTime);
         final slotEnd = _parseTime(slot.endTime);
+        final graceStart =
+            slotStart.subtract(Duration(minutes: slot.gracePeriodMinutes));
+        final key = '${slot.startTime}-${slot.endTime}-${schedule.id}';
 
-        for (final rid in roundIds) {
-          final roundScans = todayScans.where((s) => s.roundId == rid).toList();
+        for (final rid in allRoundIds) {
+          if (usedRoundIds.contains(rid)) continue;
+
+          final roundScans =
+              todayScans.where((s) => s.roundId == rid).toList();
+          if (roundScans.isEmpty) continue;
+
+          // Only allow a round to mark slots of the schedule it was scanned for.
+          // Rounds with an empty scheduleId (legacy) can match any schedule.
+          final roundScheduleId = roundScans.first.scheduleId;
+          if (roundScheduleId.isNotEmpty &&
+              roundScheduleId != schedule.id) {
+            continue;
+          }
+
           if (roundScans.length >= required) {
             final first = roundScans
                 .reduce((a, b) => a.scannedAt.isBefore(b.scannedAt) ? a : b);
-            if (first.scannedAt.isAfter(slotStart) &&
+            if (first.scannedAt.isAfter(graceStart) &&
                 first.scannedAt.isBefore(slotEnd)) {
-              final key = '${slot.startTime}-${slot.endTime}-${schedule.id}';
               if (!completedSlotKeys.contains(key)) completedSlotKeys.add(key);
+              usedRoundIds.add(rid); // this round is consumed — can't mark another slot
+              break;
             }
           }
         }
@@ -94,7 +128,7 @@ class WatchmanDashboardController extends GetxController {
         .any((k) => k.startsWith('${slot.startTime}-${slot.endTime}'));
   }
 
-  // ✅ Get scans that belong to a specific slot
+  // Get scans that belong to a specific slot
   List<ScanLogModel> getScansForSlot(ScheduleSlot slot, String scheduleId) {
     final slotStart = _parseTime(slot.startTime);
     final slotEnd = _parseTime(slot.endTime);
