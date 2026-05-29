@@ -91,3 +91,14 @@ class OwnerManagementBinding extends Bindings {
     Get.lazyPut(() => OwnerManagementController(), fenix: true);
   }
 }
+
+class WebShellBinding extends Bindings {
+  @override
+  void dependencies() {
+    Get.lazyPut(() => OwnerDashboardController(), fenix: true);
+    Get.lazyPut(() => WatchmanManagementController(), fenix: true);
+    Get.lazyPut(() => ScheduleController(), fenix: true);
+    Get.lazyPut(() => QRController(), fenix: true);
+    Get.lazyPut(() => ScanLogsController(), fenix: true);
+  }
+}

@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../data/services/auth_service.dart';
 import '../../../data/services/firebase_service.dart';
 import '../../../data/models/app_models.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../widgets/app_snackbar.dart';
 
 class WatchmanManagementController extends GetxController {
@@ -175,57 +176,51 @@ class WatchmanManagementController extends GetxController {
     isEditing.value = true;
 
     try {
-      debugPrint('✏️ Updating watchman: ${editingWatchman.value!.name}');
-
       final watchman = editingWatchman.value!;
       String? newProfileUrl = watchman.profileImageUrl;
 
-      // Upload new image if selected
       if (editSelectedImage.value != null) {
-        debugPrint('📤 Uploading new profile image...');
         newProfileUrl = await _firebaseService.uploadProfileImage(
             watchman.uid, editSelectedImage.value!);
-        debugPrint('✅ New image uploaded: $newProfileUrl');
       }
 
       final newPassword = editPasswordController.text.trim();
 
-      // Update Firestore document
-      final updateData = <String, dynamic>{
+      // Update name/phone/image — tempPassword only after Auth update succeeds
+      await _firebaseService.updateUser(watchman.uid, {
         'name': editNameController.text.trim(),
         'phone': editPhoneController.text.trim(),
         'profileImageUrl': newProfileUrl,
-        // ✅ Keep tempPassword in sync if password is being changed
-        if (newPassword.isNotEmpty) 'tempPassword': newPassword,
-      };
+      });
 
-      await _firebaseService.updateUser(watchman.uid, updateData);
-      debugPrint('✅ Firestore updated');
-
-      // Update Firebase Auth password if provided
       if (newPassword.isNotEmpty) {
-        final storedPassword = watchman.tempPassword;
-        if (storedPassword == null || storedPassword.isEmpty) {
+        final stored = watchman.tempPassword;
+        if (stored == null || stored.isEmpty) {
+          Get.back();
           AppSnackbar.warning('Cannot Update',
-              'No stored credentials found. Ask watchman to reset via email.');
-          isEditing.value = false;
+              'No stored credentials. Ask watchman to reset via email.');
           return;
         }
-        debugPrint('🔐 Updating password...');
-        final passwordUpdated = await _updateWatchmanPassword(
-          watchman.email,
-          storedPassword,
-          newPassword,
-        );
-        if (!passwordUpdated) {
-          isEditing.value = false;
-          return;
-        }
-      }
 
-      Get.back();
-      AppSnackbar.success(
-          'Updated', '${editNameController.text} updated successfully');
+        final errorCode =
+            await _tryUpdatePassword(watchman.email, stored, newPassword);
+
+        if (errorCode == null) {
+          // Auth updated — now safe to sync tempPassword in Firestore
+          await _firebaseService.updateUser(
+              watchman.uid, {'tempPassword': newPassword});
+          Get.back();
+          AppSnackbar.success('Updated', '${watchman.name} updated successfully');
+        } else if (errorCode == 'invalid-credential') {
+          // Stored password is out of sync — ask owner for current password
+          _showResyncDialog(watchman, newPassword);
+        } else {
+          AppSnackbar.error('Error', 'Failed to update password. Try again.');
+        }
+      } else {
+        Get.back();
+        AppSnackbar.success('Updated', '${watchman.name} updated successfully');
+      }
     } catch (e) {
       debugPrint('❌ updateWatchman error: $e');
       AppSnackbar.error('Update Failed', e.toString());
@@ -235,8 +230,8 @@ class WatchmanManagementController extends GetxController {
     }
   }
 
-  // ── Update Password via Secondary App (no email) ──────────────────
-  Future<bool> _updateWatchmanPassword(
+  // ── Try Update Password — returns null on success, error code on failure ──
+  Future<String?> _tryUpdatePassword(
       String email, String currentPassword, String newPassword) async {
     try {
       FirebaseApp secondaryApp;
@@ -248,30 +243,89 @@ class WatchmanManagementController extends GetxController {
           options: Firebase.app().options,
         );
       }
-
       final secondaryAuth = FirebaseAuth.instanceFor(app: secondaryApp);
-
-      // Sign in as the watchman on secondary app using stored credentials
       final cred = await secondaryAuth.signInWithEmailAndPassword(
-        email: email,
-        password: currentPassword,
-      );
-
-      // Directly update password — no email sent
+          email: email, password: currentPassword);
       await cred.user!.updatePassword(newPassword);
       await secondaryAuth.signOut();
-
-      debugPrint('✅ Password updated directly for $email');
-      return true;
+      debugPrint('✅ Password updated for $email');
+      return null;
     } on FirebaseAuthException catch (e) {
       debugPrint('❌ Password update error: ${e.code}');
-      AppSnackbar.error('Error', 'Failed to update password: ${e.message}');
-      return false;
+      return e.code;
     } catch (e) {
       debugPrint('❌ Password update error: $e');
-      AppSnackbar.error('Error', 'Failed to update password');
-      return false;
+      return 'unknown';
     }
+  }
+
+  // ── Show dialog when stored password is out of sync ───────────────
+  void _showResyncDialog(UserModel watchman, String newPassword) {
+    final currentPassCtrl = TextEditingController();
+
+    Get.dialog(
+      AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Password Out of Sync',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${watchman.name}\'s stored password is outdated.\nAsk them for their current login password:',
+              style: const TextStyle(
+                  fontSize: 13, color: AppTheme.textSecondary),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: currentPassCtrl,
+              obscureText: true,
+              decoration: InputDecoration(
+                labelText: 'Current Password',
+                hintText: 'Enter watchman\'s actual password',
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.primary,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10))),
+            onPressed: () async {
+              final current = currentPassCtrl.text.trim();
+              if (current.isEmpty) return;
+              Get.back(); // close dialog
+              isEditing.value = true;
+              final errorCode = await _tryUpdatePassword(
+                  watchman.email, current, newPassword);
+              isEditing.value = false;
+              if (errorCode == null) {
+                await _firebaseService.updateUser(
+                    watchman.uid, {'tempPassword': newPassword});
+                Get.back(); // close bottom sheet
+                AppSnackbar.success(
+                    'Updated', '${watchman.name} password updated');
+              } else {
+                AppSnackbar.error('Wrong Password',
+                    'That password is incorrect. Ask ${watchman.name} for their actual current password.');
+              }
+              editingWatchman.value = null;
+            },
+            child:
+                const Text('Update', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
   }
 
   // ── Toggle Status ─────────────────────────────────────────────────

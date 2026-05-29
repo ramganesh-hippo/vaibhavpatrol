@@ -293,8 +293,8 @@ class _WatchmanCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: AppTheme.error.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(10),
-                      border:
-                          Border.all(color: AppTheme.error.withValues(alpha: 0.2)),
+                      border: Border.all(
+                          color: AppTheme.error.withValues(alpha: 0.2)),
                     ),
                     child: const Icon(Icons.delete_outline_rounded,
                         size: 18, color: AppTheme.error),
@@ -319,16 +319,25 @@ class _WatchmanCard extends StatelessWidget {
 }
 
 // ── Edit Watchman Bottom Sheet ────────────────────────────────────────
-class _EditWatchmanSheet extends StatelessWidget {
+class _EditWatchmanSheet extends StatefulWidget {
   final UserModel watchman;
-
   const _EditWatchmanSheet({required this.watchman});
+
+  @override
+  State<_EditWatchmanSheet> createState() => _EditWatchmanSheetState();
+}
+
+class _EditWatchmanSheetState extends State<_EditWatchmanSheet> {
+  bool _showPassword = false;
+  bool _showNewPassword = false;
 
   WatchmanManagementController get _ctrl =>
       Get.find<WatchmanManagementController>();
 
   @override
   Widget build(BuildContext context) {
+    final password = widget.watchman.tempPassword;
+
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
@@ -396,18 +405,18 @@ class _EditWatchmanSheet extends StatelessWidget {
                                   backgroundImage:
                                       FileImage(_ctrl.editSelectedImage.value!),
                                 )
-                              : watchman.profileImageUrl != null
+                              : widget.watchman.profileImageUrl != null
                                   ? CircleAvatar(
                                       radius: 48,
                                       backgroundImage: NetworkImage(
-                                          watchman.profileImageUrl!),
+                                          widget.watchman.profileImageUrl!),
                                     )
                                   : CircleAvatar(
                                       radius: 48,
-                                      backgroundColor:
-                                          AppTheme.primary.withValues(alpha: 0.1),
+                                      backgroundColor: AppTheme.primary
+                                          .withValues(alpha: 0.1),
                                       child: Text(
-                                        watchman.initials,
+                                        widget.watchman.initials,
                                         style: const TextStyle(
                                             fontSize: 28,
                                             color: AppTheme.primary,
@@ -455,7 +464,7 @@ class _EditWatchmanSheet extends StatelessWidget {
                           const Text('Email (cannot change)',
                               style: TextStyle(
                                   fontSize: 11, color: AppTheme.textSecondary)),
-                          Text(watchman.email,
+                          Text(widget.watchman.email,
                               style: const TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
@@ -491,49 +500,101 @@ class _EditWatchmanSheet extends StatelessWidget {
               ),
               const SizedBox(height: 14),
 
-              // ── New Password ──────────────────────────────
-              Obx(() => AppTextField(
-                    controller: _ctrl.editPasswordController,
-                    label: 'New Password (optional)',
-                    hint: 'Leave empty to keep current',
-                    prefixIcon: Icons.lock_outline_rounded,
-                    obscureText: !_ctrl.isEditPasswordVisible.value,
-                    validator: _ctrl.validateEditPassword,
-                    suffix: IconButton(
-                      icon: Icon(
-                        _ctrl.isEditPasswordVisible.value
-                            ? Icons.visibility_off_rounded
-                            : Icons.visibility_rounded,
-                        color: AppTheme.primary.withValues(alpha: 0.6),
-                      ),
-                      onPressed: () => _ctrl.isEditPasswordVisible.value =
-                          !_ctrl.isEditPasswordVisible.value,
-                    ),
-                  )),
-              const SizedBox(height: 8),
+              // ── Current Password (read-only, show/hide) ───
               Container(
-                padding: const EdgeInsets.all(10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 decoration: BoxDecoration(
-                  color: AppTheme.accent.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(10),
-                  border:
-                      Border.all(color: AppTheme.accent.withValues(alpha: 0.2)),
+                  color: AppTheme.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppTheme.divider),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Icons.info_outline_rounded,
-                        color: AppTheme.accent, size: 16),
-                    SizedBox(width: 8),
+                    const Icon(Icons.lock_outline_rounded,
+                        color: AppTheme.textSecondary, size: 20),
+                    const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        'Leave empty to keep the current password unchanged.',
-                        style:
-                            TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Login Password',
+                              style: TextStyle(
+                                  fontSize: 11, color: AppTheme.textSecondary)),
+                          Text(
+                            (password == null || password.isEmpty)
+                                ? 'Not set'
+                                : (_showPassword ? password : '••••••••'),
+                            style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.textPrimary),
+                          ),
+                        ],
                       ),
                     ),
+                    if (password != null && password.isNotEmpty)
+                      IconButton(
+                        onPressed: () =>
+                            setState(() => _showPassword = !_showPassword),
+                        icon: Icon(
+                          _showPassword
+                              ? Icons.visibility_off_rounded
+                              : Icons.visibility_rounded,
+                          color: AppTheme.primary,
+                          size: 20,
+                        ),
+                      ),
                   ],
                 ),
               ),
+              const SizedBox(height: 14),
+
+              // ── New Password ──────────────────────────────
+              if (password == null || password.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppTheme.warning.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                        color: AppTheme.warning.withValues(alpha: 0.3)),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.warning_amber_rounded,
+                          color: AppTheme.warning, size: 18),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Password not stored — cannot update. Ask watchman to reset via email.',
+                          style:
+                              TextStyle(fontSize: 12, color: AppTheme.warning),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                AppTextField(
+                  controller: _ctrl.editPasswordController,
+                  label: 'New Password (optional)',
+                  hint: 'Leave blank to keep current',
+                  prefixIcon: Icons.lock_reset_rounded,
+                  obscureText: !_showNewPassword,
+                  suffix: IconButton(
+                    onPressed: () =>
+                        setState(() => _showNewPassword = !_showNewPassword),
+                    icon: Icon(
+                      _showNewPassword
+                          ? Icons.visibility_off_rounded
+                          : Icons.visibility_rounded,
+                      color: AppTheme.primary,
+                      size: 20,
+                    ),
+                  ),
+                  validator: _ctrl.validateEditPassword,
+                ),
               const SizedBox(height: 24),
 
               // ── Save Button ───────────────────────────────

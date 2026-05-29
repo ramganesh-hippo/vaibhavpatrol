@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:watchman_app/core/constants/app_constants.dart';
@@ -49,7 +50,7 @@ class AuthController extends GetxController {
       AppSnackbar.success('Welcome back!', 'Hello, ${user.name}');
 
       if (user.role == AppConstants.roleOwner) {
-        Get.offAllNamed(AppRoutes.ownerDashboard);
+        Get.offAllNamed(kIsWeb ? AppRoutes.web : AppRoutes.ownerDashboard);
       } else {
         Get.offAllNamed(AppRoutes.watchmanDashboard);
       }

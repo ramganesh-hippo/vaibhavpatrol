@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:watchman_app/modules/owner/views/add_owner_view.dart';
 import 'package:watchman_app/modules/owner/views/manage_owners_view.dart';
+import '../web/web_shell.dart';
 import '../modules/splash/splash_view.dart';
 import '../modules/auth/views/login_view.dart';
 import '../modules/owner/views/owner_dashboard_view.dart';
@@ -36,6 +38,9 @@ class AppRoutes {
   static const scanHistory = '/watchman/history';
   static const manageOwners = '/owner/manage-owners';
   static const addOwner = '/owner/add-owner';
+
+  // Web shell (owner web app)
+  static const web = '/web';
 
   static final pages = [
     GetPage(
@@ -129,5 +134,13 @@ class AppRoutes {
       binding: OwnerManagementBinding(),
       transition: Transition.downToUp,
     ),
+    // Web shell — owner only, web platform
+    if (kIsWeb)
+      GetPage(
+        name: web,
+        page: () => const WebShell(),
+        binding: WebShellBinding(),
+        transition: Transition.fadeIn,
+      ),
   ];
 }

@@ -27,7 +27,7 @@ class SplashController extends GetxController {
       final role = _authService.currentUser.value!.role;
       if (role == AppConstants.roleOwner) {
         debugPrint('➡️ Going to Owner Dashboard');
-        Get.offAllNamed(AppRoutes.ownerDashboard);
+        Get.offAllNamed(kIsWeb ? AppRoutes.web : AppRoutes.ownerDashboard);
       } else {
         debugPrint('➡️ Going to Watchman Dashboard');
         Get.offAllNamed(AppRoutes.watchmanDashboard);

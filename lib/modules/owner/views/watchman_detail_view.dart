@@ -40,7 +40,8 @@ class WatchmanDetailView extends StatelessWidget {
                   const SizedBox(height: 6),
                   StatusBadge(
                     label: watchman.isActive ? 'Active' : 'Inactive',
-                    color: watchman.isActive ? AppTheme.success : AppTheme.error,
+                    color:
+                        watchman.isActive ? AppTheme.success : AppTheme.error,
                   ),
                 ],
               ),
@@ -54,9 +55,7 @@ class WatchmanDetailView extends StatelessWidget {
                     _InfoItem(Icons.email_outlined, 'Email', watchman.email),
                     _InfoItem(Icons.phone_outlined, 'Phone', watchman.phone),
                     const _InfoItem(Icons.badge_outlined, 'Role', 'Watchman'),
-                    _InfoItem(
-                        Icons.calendar_today_rounded,
-                        'Joined',
+                    _InfoItem(Icons.calendar_today_rounded, 'Joined',
                         '${watchman.createdAt.day}/${watchman.createdAt.month}/${watchman.createdAt.year}'),
                   ]),
                 ],

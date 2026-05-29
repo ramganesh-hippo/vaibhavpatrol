@@ -18,10 +18,7 @@ import 'package:flutter/foundation.dart'
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
-      throw UnsupportedError(
-        'DefaultFirebaseOptions have not been configured for web - '
-        'you can reconfigure this by running the FlutterFire CLI again.',
-      );
+      return web;
     }
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
@@ -34,6 +31,15 @@ class DefaultFirebaseOptions {
         );
     }
   }
+
+  static const FirebaseOptions web = FirebaseOptions(
+    apiKey: 'AIzaSyDmEYYTFObVCSgvkFTxa-t0SM96-nuZEU4',
+    appId: '1:408242118009:web:d6d025393c3b5dfc8323a8',
+    messagingSenderId: '408242118009',
+    projectId: 'watchman-app-20f80',
+    authDomain: 'watchman-app-20f80.firebaseapp.com',
+    storageBucket: 'watchman-app-20f80.firebasestorage.app',
+  );
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyBmiJW7gf9xIJERWBUKi9c6T0nmzL3shwU',
